@@ -90,10 +90,12 @@ export function App() {
   }
 
   useEffect(() => {
-    if (data && !round) start("play");
-    // First round only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
+    if (!data || round) return;
+    stats.current = { correct: 0, gold: 0, labels: 0 };
+    setRound(buildRound(data, saveRef.current, { mode: "play" }));
+    setQi(0);
+    shown.current = Date.now();
+  }, [data, round]);
 
   function choose(id: string) {
     if (!data || !round || feedback) return;
@@ -247,7 +249,7 @@ export function App() {
             {data && view === "points" && <PointsHelp />}
             {data && view === "about" && <About data={data} />}
             {data && view === "chat" && <ChatRoom data={data} save={save} setSave={setSave} id={chatId} />}
-            {view !== "play" && !TABS.includes(view) && (
+            {view !== "play" && view !== "splash" && !TABS.includes(view) && (
               <p className="credit"><button type="button" className="ghost" onClick={() => go("profile")}>Back</button></p>
             )}
           </div>
@@ -301,31 +303,40 @@ function Viewer({
   src, x, y, full, zoom, alt, words, pointId,
 }: { src: string; x: number; y: number; full: boolean; zoom: number; alt: string; words: string; pointId: string }) {
   const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 360, h: 320 });
-  const [nat, setNat] = useState({ w: 900, h: 900 });
+  const [frame, setFrame] = useState({ w: 1, h: 1, dw: 1, dh: 1, left: 0, top: 0 });
+  const place = () => {
+    const el = box.current;
+    const img = el?.querySelector("img");
+    if (!el || !img || !img.naturalWidth) return;
+    const w = el.clientWidth;
+    const h = el.clientHeight;
+    if (w < 2 || h < 2) return;
+    const natW = img.naturalWidth;
+    const natH = img.naturalHeight;
+    const contain = Math.min(w / natW, h / natH);
+    const cover = Math.max(w / natW, h / natH);
+    const scale = full ? contain : Math.max(cover, (w * zoom) / natW);
+    const dw = natW * scale;
+    const dh = natH * scale;
+    let left = w / 2 - x * dw;
+    let top = h / 2 - y * dh;
+    if (!full) {
+      left = Math.min(0, Math.max(w - dw, left));
+      top = Math.min(0, Math.max(h - dh, top));
+    }
+    setFrame({ w, h, dw, dh, left, top });
+  };
   useEffect(() => {
+    place();
     const el = box.current;
     if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: Math.max(el.clientHeight, 180) });
-    measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(place);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  const contain = Math.min(size.w / nat.w, size.h / nat.h);
-  const cover = Math.max(size.w / nat.w, size.h / nat.h);
-  const scale = full ? contain : Math.max(cover, (size.w * zoom) / nat.w);
-  const dw = nat.w * scale;
-  const dh = nat.h * scale;
-  let left = size.w / 2 - x * dw;
-  let top = size.h / 2 - y * dh;
-  if (!full) {
-    left = Math.min(0, Math.max(size.w - dw, left));
-    top = Math.min(0, Math.max(size.h - dh, top));
-  }
+  }, [src, x, y, full, zoom]);
   return (
     <div className="viewer" ref={box} data-point={pointId}>
-      <img src={src} alt={alt} style={{ width: dw, height: dh, left, top }} onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+      <img src={src} alt={alt} style={{ width: frame.dw, height: frame.dh, left: frame.left, top: frame.top }} onLoad={place} />
       {!full && <div className="vignette" aria-hidden="true" />}
       {!full && <div className="ring" aria-hidden="true" />}
       <p className="sr">{words}</p>

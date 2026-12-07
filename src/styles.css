@@ -203,10 +203,7 @@ img { max-width: 100%; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, transparent 0 12%, rgba(0, 0, 0, 0.55) 28%, rgba(0, 0, 0, 0.78) 100%);
-  backdrop-filter: blur(2px);
-  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 0 15%, #000 30%);
-  mask: radial-gradient(circle at 50% 50%, transparent 0 15%, #000 30%);
+  background: radial-gradient(circle at 50% 50%, transparent 0 22%, rgba(2, 37, 59, 0.28) 46%, rgba(2, 37, 59, 0.45) 100%);
 }
 .ring {
   position: absolute;
