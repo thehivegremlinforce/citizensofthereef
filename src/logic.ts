@@ -85,6 +85,7 @@ export type Save = {
   lastPlayDay: string;
   goldCorrect: number;
   goldTotal: number;
+  uploadCount: number;
   byClass: Record<string, { ok: number; n: number }>;
   confusion: Record<string, number>;
   caught: Record<string, { at: number; pointId: string; tier: Tier }>;
@@ -334,6 +335,7 @@ export function emptySave(): Save {
     lastPlayDay: "",
     goldCorrect: 0,
     goldTotal: 0,
+    uploadCount: 0,
     byClass: {},
     confusion: {},
     caught: {},
@@ -688,6 +690,9 @@ function badgeCatalog(s: Save, m: Manifest): BadgeInfo[] {
   }
   if (s.certified) {
     out.push({ id: "certified", name: "Certified Reef Labeller", group: "certified", tierLabel: "Certified", reef: "Certified", shape: "hex", unique: true });
+  }
+  if ((s.uploadCount || 0) >= 1) {
+    out.push({ id: "first-upload", name: "First Upload", group: "first-upload", tierLabel: "First Upload", reef: "Contributor", shape: "star", unique: true });
   }
   return out;
 }

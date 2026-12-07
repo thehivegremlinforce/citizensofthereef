@@ -42,10 +42,12 @@ export function MapScreen({
   data,
   save,
   onSite,
+  mine = [],
 }: {
   data: Manifest;
   save: Save;
   onSite: (id: string) => void;
+  mine?: { id: string; lat: number; lng: number }[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pin, setPin] = useState<Site | null>(null);
@@ -86,8 +88,11 @@ export function MapScreen({
       zoom: 4.4,
       attributionControl: true,
     });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    map.on("load", () => {
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+      map.on("load", () => {
+        const bounds = new maplibregl.LngLatBounds();
+        for (const s of data.sites) bounds.extend([s.lng, s.lat]);
+        map.fitBounds(bounds, { padding: 28, maxZoom: 5.2, duration: 0 });
       map.addSource("sites", { type: "geojson", data: geo });
       map.addLayer({
         id: "heat",
@@ -115,7 +120,7 @@ export function MapScreen({
         id: "fog",
         type: "circle",
         source: "sites",
-        filter: ["==", ["get", "labels"], 0],
+        filter: ["all", ["==", ["get", "labels"], 0], ["==", ["get", "playable"], 0]],
         paint: {
           "circle-radius": ["case", ["==", ["get", "playable"], 1], 6, 3],
           "circle-color": "#8e8e93",
@@ -136,6 +141,28 @@ export function MapScreen({
           "circle-stroke-color": "#000000",
         },
       });
+      map.addSource("mine", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: mine.map((p) => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [p.lng, p.lat] },
+            properties: { id: p.id },
+          })),
+        },
+      });
+      map.addLayer({
+        id: "mine",
+        type: "circle",
+        source: "mine",
+        paint: {
+          "circle-radius": 8,
+          "circle-color": "#43b8df",
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+        },
+      });
       map.addLayer({
         id: "pins",
         type: "circle",
@@ -148,6 +175,18 @@ export function MapScreen({
           "circle-stroke-color": "#ffffff",
         },
       });
+      map.addLayer({
+        id: "help",
+        type: "circle",
+        source: "sites",
+        filter: ["==", ["get", "playable"], 1],
+        paint: {
+          "circle-radius": 8,
+          "circle-color": "#ffffff",
+          "circle-stroke-width": 3,
+          "circle-stroke-color": "#103553",
+        },
+      });
       const openPin = (ev: maplibregl.MapMouseEvent & { features?: maplibregl.MapGeoJSONFeature[] }) => {
         const id = ev.features?.[0]?.properties?.id;
         const site = data.sites.find((s) => s.id === id);
@@ -156,11 +195,16 @@ export function MapScreen({
       map.on("click", "pins", openPin);
       map.on("click", "fog", openPin);
       map.on("click", "rarepin", openPin);
+      map.on("click", "help", openPin);
+      for (const layer of ["pins", "fog", "rarepin", "help"]) {
+        map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
+      }
     });
     return () => map.remove();
     // Recreate when labels, theme or rare pins change. onSite is read from a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, save.votes.length, save.mapTheme, caughtKey]);
+  }, [data, save.votes.length, save.mapTheme, caughtKey, mine.map((p) => p.id).join(",")]);
 
   const ranked = reefsByNeed(data, save);
 
@@ -171,9 +215,10 @@ export function MapScreen({
     <div className="page map-page">
       <div className="map-scroll">
       <h1>Map</h1>
+      <p className="map-prompt">Tap a reef to start labelling</p>
       <p className="legend muted">
         <span className="heat-scale"><span>Fewer labels</span><span className="heat-bar" /><span>More labels</span></span>
-        <i className="fog" /> Grey ring: not labelled yet. <i className="rare" /> Diamond: your rare catch.
+        <i className="fog" /> Grey ring: not labelled yet. White pin: a reef you can label. <i className="rare" /> Diamond: your rare catch. Blue dot with a white ring: a photo you added.
       </p>
       <div className="mapbox" ref={ref} role="region" aria-label="Map of Great Barrier Reef survey sites" />
       <h2>Reefs needing help</h2>
@@ -234,18 +279,42 @@ export function Dex({ data, save }: { data: Manifest; save: Save }) {
   );
 }
 
+function MyPhotoRow({ photo, onDelete }: { photo: { id: string; jpeg: Blob; reefName: string; form: string; status: string }; onDelete: (id: string) => void }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const next = URL.createObjectURL(photo.jpeg);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [photo]);
+  return (
+    <div className="row">
+      {url && <img className="my-photo" src={url} alt="" />}
+      <div>
+        <strong>{photo.reefName}</strong>
+        <p className="muted">{FORMS.find((f) => f.id === photo.form)?.name || "I don't know"}</p>
+        <p>{photo.status}</p>
+      </div>
+      <button type="button" className="ghost" aria-label={`Delete photo at ${photo.reefName}`} onClick={() => onDelete(photo.id)}>Delete</button>
+    </div>
+  );
+}
+
 export function Profile({
   data,
   save,
   setSave,
   onMode,
   go,
+  photos,
+  onDelete,
 }: {
   data: Manifest;
   save: Save;
   setSave: (s: Save) => void;
   onMode: (mode: "practice" | "cert" | "daily") => void;
   go: (view: string) => void;
+  photos: { id: string; jpeg: Blob; reefName: string; form: string; status: string }[];
+  onDelete: (id: string) => void;
 }) {
   const rank = rankOf(save.earned);
   const confusion = topConfusion(save, data);
@@ -285,6 +354,20 @@ export function Profile({
             </div>
           </div>
         </div>
+      ))}
+      <div className="badge-row card">
+        <Shape kind="star" locked={(save.uploadCount || 0) < 1} />
+        <div>
+          <strong>First Upload</strong>
+          <p className="muted">{(save.uploadCount || 0) < 1 ? "Locked until you add a photo." : "Earned"}</p>
+        </div>
+      </div>
+      <h2>My photos</h2>
+      <button type="button" className="row" onClick={() => go("upload")}>Add your photo</button>
+      <p className="muted">Photos stay on this device. Nothing is sent to a server. Only upload photos you took.</p>
+      {photos.length === 0 && <p className="muted">No photos yet.</p>}
+      {photos.map((p) => (
+        <MyPhotoRow key={p.id} photo={p} onDelete={onDelete} />
       ))}
       <h2>Mastery</h2>
       {FORMS.map((b) => {

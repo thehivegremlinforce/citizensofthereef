@@ -17,15 +17,19 @@ import {
   type Save,
 } from "./logic";
 import { FormIcon } from "./icons";
+import { deletePhoto, listPhotos, savePhoto, type MyPhoto } from "./photos";
+import { UploadLabel, UploadPick, type Draft } from "./upload";
 import { About, Board, ChatRoom, Community, Dex, Impact, MapScreen, PointsHelp, Profile, Shape, Store } from "./screens";
 
-type View = "splash" | "play" | "map" | "dex" | "community" | "profile" | "store" | "board" | "impact" | "points" | "about" | "chat";
-const TABS: View[] = ["play", "map", "dex", "community", "profile"];
+type View = "splash" | "play" | "map" | "dex" | "community" | "profile" | "store" | "board" | "impact" | "points" | "about" | "chat" | "upload" | "upload-label";
+const TABS: View[] = ["map", "play", "dex", "community", "profile"];
 
 function readView(): View {
   const h = location.hash.replace("#", "").split("/")[0];
-  const all: View[] = ["splash", "play", "map", "dex", "community", "profile", "store", "board", "impact", "points", "about", "chat"];
-  return all.includes(h as View) ? (h as View) : "play";
+  const all: View[] = ["splash", "play", "map", "dex", "community", "profile", "store", "board", "impact", "points", "about", "chat", "upload", "upload-label"];
+  if (all.includes(h as View)) return h as View;
+  if (!localStorage.getItem("cor-splash-seen")) return "splash";
+  return "map";
 }
 
 export function App() {
@@ -44,6 +48,8 @@ export function App() {
   const [toasts, setToasts] = useState<string[]>([]);
   const [reefPick, setReefPick] = useState(() => localStorage.getItem("cor-reef-pick") || "need");
   const [reefSheet, setReefSheet] = useState(false);
+  const [mine, setMine] = useState<MyPhoto[]>([]);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [full, setFull] = useState(false);
   const [zoom, setZoom] = useState(3.4);
   const shown = useRef(Date.now());
@@ -64,6 +70,9 @@ export function App() {
   }, [toasts, save.settings.reduced]);
   useEffect(() => browserStore.save(save), [save]);
   useEffect(() => localStorage.setItem("cor-reef-pick", reefPick), [reefPick]);
+  useEffect(() => {
+    listPhotos().then(setMine).catch(() => setMine([]));
+  }, [view]);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("large", save.settings.large);
@@ -184,25 +193,32 @@ export function App() {
         <div className="screen">
           <a className="skip" href="#main">Skip to content</a>
           <div className="content" id="main">
+            {view !== "play" && view !== "splash" && !TABS.includes(view) && (
+              <p className="back-row"><button type="button" className="ghost" onClick={() => go(view === "chat" ? "community" : view === "upload-label" ? "upload" : "profile")}>Back</button></p>
+            )}
             {view === "splash" && (
               <section className="splash" aria-label="Welcome">
                 <img className="logo-s" src="/brand/logo-stacked.png" alt="Citizens of the Reef" />
                 <h1>Make every citizen a conservationist</h1>
                 <p>Accessible. Impact. Future. Global. Community.</p>
                 <p>Label real Great Barrier Reef photos. Your accurate labels help the science.</p>
-                <button type="button" className="primary" onClick={() => { localStorage.setItem("cor-splash-seen", "1"); go("play"); }}>Start labelling</button>
+                <button type="button" className="primary" onClick={() => { localStorage.setItem("cor-splash-seen", "1"); go("map"); }}>See the reef</button>
                 <p className="credit-line">Survey photos inside the game are from the Seaview Survey, CC BY 3.0.</p>
               </section>
             )}
-            {!data && view !== "splash" && <p className="page">Loading a reef photo…</p>}
+            {!data && view !== "splash" && <p className="page">{view === "map" ? "Loading the reef map…" : "Loading a reef photo…"}</p>}
             {data && view === "play" && (
               <div className="play">
                 <div className="brandbar">
                   <img className="logo-h" src="/brand/logo-horizontal.png" alt="Citizens of the Reef" />
+                  <button type="button" className="add-photo" aria-label="Add your photo" onClick={() => go("upload")}>+</button>
                 </div>
-                <button type="button" className="ghost reef-chip" onClick={() => setReefSheet(true)}>
-                  Labelling at: {reefPick === "surprise" ? "Surprise me" : reefPick === "need" ? (reefsByNeed(data, save)[0]?.site.name || "Reef that needs help most") : (data.sites.find((s) => s.id === reefPick)?.name || "Choose a reef")}
-                </button>
+                <div className="reef-row">
+                  <button type="button" className="ghost reef-chip" onClick={() => setReefSheet(true)}>
+                    Labelling at: {reefPick === "surprise" ? "Surprise me" : reefPick === "need" ? (reefsByNeed(data, save)[0]?.site.name || "Reef that needs help most") : (data.sites.find((s) => s.id === reefPick)?.name || "Choose a reef")}
+                  </button>
+                  <button type="button" className="ghost change-reef" onClick={() => go("map")}>Change reef</button>
+                </div>
                 <div className="topbar">
                   <span>Combo <strong>{save.combo}</strong></span>
                   <span><strong>{save.earned}</strong> pts</span>
@@ -243,7 +259,7 @@ export function App() {
                         </button>
                       ))}
                     </div>
-                    <button type="button" className="wide" disabled={!!feedback} onClick={() => choose("unsure")} aria-label="I don't know. No penalty. Shortcut 5">
+                    <button type="button" className="wide idk" disabled={!!feedback} onClick={() => choose("unsure")} aria-label="I don't know. No penalty. Shortcut 5">
                       <span aria-hidden="true">?</span> I don't know <kbd>5</kbd>
                     </button>
                   </>
@@ -252,26 +268,86 @@ export function App() {
                   <div className="page">
                     <h1>Round done</h1>
                     <p>{summary.correct} correct of {summary.gold} gold labels. {save.earned} points earned in total.</p>
+                    <p>Your labels are on the map. See the area you helped light up.</p>
                     {summary.notes.map((n) => <p key={n}>{n}</p>)}
-                    <button type="button" className="primary" onClick={() => start(mode === "cert" || mode === "practice" || mode === "daily" ? "play" : mode, siteId)}>One more round?</button>
+                    <button type="button" className="primary" onClick={() => go("map")}>Back to map</button>
+                    <button type="button" className="ghost" onClick={() => start(mode === "cert" || mode === "practice" || mode === "daily" ? "play" : mode, siteId)}>One more round?</button>
                   </div>
                 )}
                 {!round && <p className="page">No photos in this round.</p>}
               </div>
             )}
-            {data && view === "map" && <MapScreen data={data} save={save} onSite={(id) => { setReefPick(id); start("site", id); }} />}
+            {data && view === "map" && (
+              <MapScreen
+                data={data}
+                save={save}
+                mine={mine.flatMap((p) => {
+                  const site = data.sites.find((s) => s.id === p.reefId);
+                  return site ? [{ id: p.id, lat: site.lat, lng: site.lng }] : [];
+                })}
+                onSite={(id) => { setReefPick(id); start("site", id); }}
+              />
+            )}
             {data && view === "dex" && <Dex data={data} save={save} />}
             {data && view === "community" && <Community data={data} save={save} setSave={setSave} go={go} />}
-            {data && view === "profile" && <Profile data={data} save={save} setSave={setSave} onMode={(m) => start(m)} go={go} />}
+            {data && view === "profile" && (
+              <Profile
+                data={data}
+                save={save}
+                setSave={setSave}
+                onMode={(m) => start(m)}
+                go={go}
+                photos={mine}
+                onDelete={async (id) => {
+                  await deletePhoto(id);
+                  setMine(await listPhotos());
+                }}
+              />
+            )}
+            {data && view === "upload" && (
+              <UploadPick data={data} onReady={(next) => { setDraft(next); go("upload-label"); }} />
+            )}
+            {data && view === "upload-label" && draft && (
+              <UploadLabel
+                draft={draft}
+                onChange={setDraft}
+                onSave={async (form) => {
+                  const site = data.sites.find((s) => s.id === draft.reefId);
+                  await savePhoto({
+                    id: draft.id,
+                    jpeg: draft.jpeg,
+                    reefId: draft.reefId,
+                    reefName: site?.name || "Other / I'm not sure",
+                    note: draft.note,
+                    form,
+                    x: draft.x,
+                    y: draft.y,
+                    createdAt: Date.now(),
+                    exifDate: draft.exif.date,
+                    exifLat: draft.exif.lat,
+                    exifLng: draft.exif.lng,
+                    status: "Awaiting expert check (demo)",
+                  });
+                  const first = (save.uploadCount || 0) < 1;
+                  setSave({
+                    ...save,
+                    uploadCount: (save.uploadCount || 0) + 1,
+                    earned: save.earned + 25,
+                    ledger: [...save.ledger, { at: Date.now(), amount: 25, reason: "contributor" }],
+                  });
+                  setMine(await listPhotos());
+                  if (first) setToasts(["First Upload: Contributor"]);
+                  setDraft(null);
+                  go("profile");
+                }}
+              />
+            )}
             {data && view === "store" && <Store save={save} setSave={setSave} />}
             {data && view === "board" && <Board save={save} data={data} />}
             {data && view === "impact" && <Impact save={save} data={data} />}
             {data && view === "points" && <PointsHelp />}
             {data && view === "about" && <About data={data} />}
             {data && view === "chat" && <ChatRoom data={data} save={save} setSave={setSave} id={chatId} />}
-            {view !== "play" && view !== "splash" && !TABS.includes(view) && (
-              <p className="credit"><button type="button" className="ghost" onClick={() => go("profile")}>Back</button></p>
-            )}
           </div>
           <nav className="tabs" aria-label="Sections">
             {TABS.map((id) => (
