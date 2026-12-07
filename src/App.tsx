@@ -7,6 +7,7 @@ import {
   locationWords,
   markBadgesSeen,
   rankOf,
+  reefsByNeed,
   siteLabel,
   type AnswerOut,
   type Capture,
@@ -41,6 +42,8 @@ export function App() {
   const [celebrate, setCelebrate] = useState(false);
   const [summary, setSummary] = useState<{ notes: string[]; correct: number; gold: number; labels: number } | null>(null);
   const [toasts, setToasts] = useState<string[]>([]);
+  const [reefPick, setReefPick] = useState(() => localStorage.getItem("cor-reef-pick") || "need");
+  const [reefSheet, setReefSheet] = useState(false);
   const [full, setFull] = useState(false);
   const [zoom, setZoom] = useState(3.4);
   const shown = useRef(Date.now());
@@ -60,6 +63,7 @@ export function App() {
     return () => window.clearTimeout(t);
   }, [toasts, save.settings.reduced]);
   useEffect(() => browserStore.save(save), [save]);
+  useEffect(() => localStorage.setItem("cor-reef-pick", reefPick), [reefPick]);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("large", save.settings.large);
@@ -89,10 +93,20 @@ export function App() {
     go("play");
   }
 
+  function siteForPick(pick: string) {
+    if (!data) return undefined;
+    if (pick === "surprise") return undefined;
+    if (pick === "need") return reefsByNeed(data, saveRef.current)[0]?.site.id;
+    return pick;
+  }
+
   useEffect(() => {
     if (!data || round) return;
+    const site = siteForPick(reefPick);
     stats.current = { correct: 0, gold: 0, labels: 0 };
-    setRound(buildRound(data, saveRef.current, { mode: "play" }));
+    setMode(site ? "site" : "play");
+    setSiteId(site);
+    setRound(buildRound(data, saveRef.current, { mode: site ? "site" : "play", siteId: site }));
     setQi(0);
     shown.current = Date.now();
   }, [data, round]);
@@ -186,6 +200,9 @@ export function App() {
                 <div className="brandbar">
                   <img className="logo-h" src="/brand/logo-horizontal.png" alt="Citizens of the Reef" />
                 </div>
+                <button type="button" className="ghost reef-chip" onClick={() => setReefSheet(true)}>
+                  Labelling at: {reefPick === "surprise" ? "Surprise me" : reefPick === "need" ? (reefsByNeed(data, save)[0]?.site.name || "Reef that needs help most") : (data.sites.find((s) => s.id === reefPick)?.name || "Choose a reef")}
+                </button>
                 <div className="topbar">
                   <span>Combo <strong>{save.combo}</strong></span>
                   <span><strong>{save.earned}</strong> pts</span>
@@ -239,7 +256,7 @@ export function App() {
                 {!round && <p className="page">No photos in this round.</p>}
               </div>
             )}
-            {data && view === "map" && <MapScreen data={data} save={save} onSite={(id) => start("site", id)} />}
+            {data && view === "map" && <MapScreen data={data} save={save} onSite={(id) => { setReefPick(id); start("site", id); }} />}
             {data && view === "dex" && <Dex data={data} save={save} />}
             {data && view === "community" && <Community data={data} save={save} setSave={setSave} go={go} />}
             {data && view === "profile" && <Profile data={data} save={save} setSave={setSave} onMode={(m) => start(m)} go={go} />}
@@ -265,6 +282,27 @@ export function App() {
             <div className="toast" role="status">
               {toasts.map((t) => <p key={t}>{t}</p>)}
               <button type="button" className="ghost" onClick={() => setToasts([])}>Close</button>
+            </div>
+          )}
+          {reefSheet && data && (
+            <div className="sheet" role="dialog" aria-labelledby="reef-pick-title">
+              <div className="grab" />
+              <h2 id="reef-pick-title">Choose a reef</h2>
+              <button type="button" className="row" onClick={() => { setReefPick("need"); setReefSheet(false); const id = reefsByNeed(data, save)[0]?.site.id; start("site", id); }}>
+                <span>Reef that needs help most</span>
+                <span>{reefsByNeed(data, save)[0]?.site.name}</span>
+              </button>
+              <button type="button" className="row" onClick={() => { setReefPick("surprise"); setReefSheet(false); start("play"); }}>
+                <span>Surprise me</span>
+                <span>Any reef</span>
+              </button>
+              {reefsByNeed(data, save).map(({ site: s, left, mult }) => (
+                <button key={s.id} type="button" className="row" onClick={() => { setReefPick(s.id); setReefSheet(false); start("site", s.id); }}>
+                  <span>{s.name}<br /><span className="muted">{left === 0 ? "Started" : `${left} more labels`}</span></span>
+                  <span>{mult > 1 ? `x${mult}` : "x1"}</span>
+                </button>
+              ))}
+              <button type="button" className="ghost" onClick={() => setReefSheet(false)}>Close</button>
             </div>
           )}
           {celebrate && (

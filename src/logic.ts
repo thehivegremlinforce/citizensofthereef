@@ -443,6 +443,20 @@ export function featuredSite(m: Manifest) {
   return play.reduce((a, b) => (a.hardCoral <= b.hardCoral ? a : b));
 }
 
+export type ReefNeed = { site: Site; left: number; mult: number; score: number };
+
+export function reefsByNeed(m: Manifest, s: Save): ReefNeed[] {
+  return m.sites
+    .filter((site) => site.playable)
+    .map((site) => {
+      const n = labelsAt(s, site.id);
+      const left = Math.max(0, SITE_TARGET - n);
+      const score = 0.75 * (left / SITE_TARGET) + 0.25 * (1 - site.hardCoral);
+      return { site, left, mult: siteMultiplier(s, site), score };
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
 export function labelsAt(s: Save, siteId: string) {
   return s.votes.filter((v) => v.siteId === siteId && v.choice !== "unsure" && v.mode !== "practice" && v.mode !== "cert").length;
 }

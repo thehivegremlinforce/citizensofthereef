@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { FormIcon } from "./icons";
@@ -16,6 +16,7 @@ import {
   exportPack,
   featuredSite,
   labelsAt,
+  reefsByNeed,
   mastery,
   mentorReply,
   rarestCatch,
@@ -30,6 +31,7 @@ import {
   type Booking,
   type Manifest,
   type Save,
+  type Site,
 } from "./logic";
 
 export function Shape({ kind, locked }: { kind: string; locked?: boolean }) {
@@ -46,6 +48,7 @@ export function MapScreen({
   onSite: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [pin, setPin] = useState<Site | null>(null);
   const feat = featuredSite(data);
   const caughtRare = new Set(
     Object.values(save.caught)
@@ -132,29 +135,40 @@ export function MapScreen({
           "circle-stroke-color": "#000000",
         },
       });
-      map.on("click", "fog", (ev) => {
+      map.addLayer({
+        id: "pins",
+        type: "circle",
+        source: "sites",
+        paint: {
+          "circle-radius": 14,
+          "circle-color": "#43b8df",
+          "circle-opacity": 0.2,
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+        },
+      });
+      const openPin = (ev: maplibregl.MapMouseEvent & { features?: maplibregl.MapGeoJSONFeature[] }) => {
         const id = ev.features?.[0]?.properties?.id;
         const site = data.sites.find((s) => s.id === id);
-        if (site?.playable) onSiteRef.current(site.id);
-      });
+        if (site) setPin(site);
+      };
+      map.on("click", "pins", openPin);
+      map.on("click", "fog", openPin);
+      map.on("click", "rarepin", openPin);
     });
     return () => map.remove();
     // Recreate when labels, theme or rare pins change. onSite is read from a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, save.votes.length, save.mapTheme, caughtKey]);
 
-  const ranked = data.sites
-    .filter((s) => s.playable)
-    .map((s) => {
-      const n = labelsAt(save, s.id);
-      const need = Math.max(0, SITE_TARGET - n) / SITE_TARGET;
-      const score = 0.75 * need + 0.25 * (1 - s.hardCoral);
-      return { s, n, score, left: Math.max(0, SITE_TARGET - n), mult: siteMultiplier(save, s) };
-    })
-    .sort((a, b) => b.score - a.score);
+  const ranked = reefsByNeed(data, save);
 
+  const pinNeed = pin ? ranked.find((r) => r.site.id === pin.id) : undefined;
+  const pinLabels = pin ? labelsAt(save, pin.id) : 0;
+  const pinLeft = Math.max(0, SITE_TARGET - pinLabels);
   return (
-    <div className="page">
+    <div className="page map-page">
+      <div className="map-scroll">
       <h1>Map</h1>
       <p className="legend muted">
         <i className="heat" /> Heat: labels so far. <i className="fog" /> Square-grey ring: not labelled yet. <i className="rare" /> Diamond: your rare catch.
@@ -164,22 +178,33 @@ export function MapScreen({
       <p className="muted">
         {feat.name} is the starter focus. Hard coral on that transect was {(feat.hardCoral * 100).toFixed(1)}% on {feat.date}. {feat.conditionSource}
       </p>
-      <table>
-        <caption className="sr">Sites that still need labels</caption>
-        <thead>
-          <tr><th>Site</th><th>Need</th><th>Cover</th><th></th></tr>
-        </thead>
-        <tbody>
-          {ranked.slice(0, 8).map(({ s, left, mult }) => (
-            <tr key={s.id}>
-              <td>{s.name}<br /><span className="muted">{REGION_LABEL[s.region]}</span></td>
-              <td>{left === 0 ? "Started" : `${left} more`}<br />{mult > 1 ? `x${mult} points` : ""}</td>
-              <td>{(s.hardCoral * 100).toFixed(0)}% coral<br /><span className="muted">{s.date}</span></td>
-              <td>{s.playable ? <button type="button" className="ghost" onClick={() => onSite(s.id)}>Label</button> : "No photo"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="help-list">
+        {ranked.slice(0, 8).map(({ site: s, left, mult }) => (
+          <li key={s.id} className="help-row">
+            <div>
+              <strong>{s.name}</strong>
+              <p className="muted">{REGION_LABEL[s.region]} · {left === 0 ? "Started" : `${left} more`}{mult > 1 ? ` · x${mult} points` : ""} · {(s.hardCoral * 100).toFixed(0)}% coral</p>
+            </div>
+            <button type="button" className="ghost" onClick={() => onSite(s.id)}>Label</button>
+          </li>
+        ))}
+      </ul>
+      </div>
+      {pin && (
+        <div className="sheet" role="dialog" aria-labelledby="pin-title">
+          <div className="grab" />
+          <h2 id="pin-title">{pin.name}</h2>
+          <p>{pin.named ? `Near the reef centroid (${pin.distanceKm} km). ` : ""}Hard coral on this transect was {(pin.hardCoral * 100).toFixed(1)}% on {pin.date}.</p>
+          <p className="muted">{pin.conditionSource}</p>
+          <p>{pin.playable ? `${pinLeft} more labels would help. ${pinNeed && pinNeed.mult > 1 ? `x${pinNeed.mult} points here.` : ""}` : "No photos in the starter set for this survey."}</p>
+          {pin.playable ? (
+            <button type="button" className="primary" onClick={() => { setPin(null); onSite(pin.id); }}>Label here</button>
+          ) : (
+            <p><strong>No photos yet</strong></p>
+          )}
+          <button type="button" className="ghost" onClick={() => setPin(null)}>Close</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -404,6 +429,11 @@ export function ChatRoom({
 }
 
 export function Store({ save, setSave }: { save: Save; setSave: (s: Save) => void }) {
+  const tours = [
+    { id: "tour-boat", name: "Glass-bottom boat tour", price: 2000, photo: "/brand/photos/drone-swains.jpg", credit: "Drone boat, Swains. Dell Tech / Johnny Gaskell." },
+    { id: "tour-snorkel", name: "Reef snorkel day trip", price: 3000, photo: "/brand/photos/lizard-island.jpg", credit: "Reef at Lizard Island. Nicole McLachlan for Citizens of the GBR." },
+    { id: "tour-census", name: "Join a Great Reef Census dive", price: 5000, photo: "/brand/photos/census-moore-reef.jpg", credit: "In-water census, Moore Reef. Nicole McLachlan Photography." },
+  ];
   const items = [
     { id: "thongs", name: "Reef thongs", price: 400, stock: true },
     { id: "float", name: "Pool floatie", price: 700, stock: true },
@@ -423,6 +453,16 @@ export function Store({ save, setSave }: { save: Save; setSave: (s: Save) => voi
         stock: { ...save.stock, [id]: save.stock[id] - 1 },
         redemptions: [...save.redemptions, { item: id, at: Date.now() }],
         ledger: [...save.ledger, { at: Date.now(), amount: -price, reason: "store" }],
+      });
+      return;
+    }
+    if (id.startsWith("tour-")) {
+      setSave({
+        ...save,
+        spent: save.spent + price,
+        owned: [...save.owned, id],
+        redemptions: [...save.redemptions, { item: id, at: Date.now() }],
+        ledger: [...save.ledger, { at: Date.now(), amount: -price, reason: "tour" }],
       });
       return;
     }
@@ -448,7 +488,29 @@ export function Store({ save, setSave }: { save: Save; setSave: (s: Save) => voi
     <div className="page">
       <h1>Store</h1>
       <p>{balance(save)} points to spend. Spending does not change your rank.</p>
-      <p className="muted">Simulated. Nothing will be shipped and no money moves.</p>
+      <p className="muted">Simulated. Nothing will be shipped, booked, or paid.</p>
+      <h2>Reef tours</h2>
+      <p className="muted">Demo rewards. Redeeming does not reserve a real trip.</p>
+      {tours.map((tour) => {
+        const owned = save.owned.includes(tour.id);
+        return (
+          <div key={tour.id} className="card">
+            <img className="hero-photo" src={tour.photo} alt="" />
+            <p className="credit-line">{tour.credit}</p>
+            <strong>{tour.name}</strong>
+            <p>{tour.price.toLocaleString("en-AU")} points · Demo</p>
+            <button type="button" className="primary" disabled={owned || balance(save) < tour.price} onClick={() => redeem(tour.id, tour.price)}>
+              {owned ? "Redeemed" : "Redeem"}
+            </button>
+          </div>
+        );
+      })}
+      <div className="card pledge-card">
+        <h2>Research pledge</h2>
+        <p>Community pledged {total.toLocaleString("en-AU")} points. Includes {DEMO_PLEDGE} demo points. This is a simulated pledge, not a payment.</p>
+        <progress value={Math.min(total, 5000)} max={5000} aria-label="Pledge progress toward 5000 points" />
+        <p>Donate your focus today at <a href="https://citizensgbr.org" target="_blank" rel="noreferrer">citizensgbr.org</a>. Points in this app are not converted into dollars.</p>
+      </div>
       {items.map((item) => {
         const owned = save.owned.includes(item.id) || save.redemptions.some((r) => r.item === item.id);
         const left = item.id === "thongs" || item.id === "float" || item.id === "hat" ? save.stock[item.id] : null;
@@ -462,10 +524,6 @@ export function Store({ save, setSave }: { save: Save; setSave: (s: Save) => voi
           </div>
         );
       })}
-      <h2>Research pledge</h2>
-      <p>Community pledged {total.toLocaleString("en-AU")} points. Includes {DEMO_PLEDGE} demo points. This is a simulated pledge, not a payment.</p>
-      <progress value={Math.min(total, 5000)} max={5000} aria-label="Pledge progress toward 5000 points" />
-      <p>Donate your focus today at <a href="https://citizensgbr.org" target="_blank" rel="noreferrer">citizensgbr.org</a>. Points in this app are not converted into dollars.</p>
     </div>
   );
 }
