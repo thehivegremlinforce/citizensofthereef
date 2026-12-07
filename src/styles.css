@@ -1,10 +1,11 @@
 :root {
-  --bg: #02253b;
-  --card: #103553;
-  --card2: #103553;
-  --text: #ffffff;
-  --muted: #babbbd;
-  --line: rgba(255, 255, 255, 0.28);
+  --bg: #0b0f13;
+  --card: #151b21;
+  --card2: #1c242c;
+  --text: #f2f5f7;
+  --muted: #9aa6b2;
+  --line: rgba(255, 255, 255, 0.08);
+  --navy: #103553;
   --tint: #43b8df;
   --pink: #d57bff;
   --ok: #43b8df;
@@ -23,8 +24,8 @@ html.large { font-size: 21px; }
 html.contrast {
   --muted: #ffffff;
   --line: #ffffff;
-  --card: #02253b;
-  --card2: #02253b;
+  --card: #0b0f13;
+  --card2: #0b0f13;
 }
 h1, h2, h3, .topbar, .tabs button, .answer span, .primary {
   font-family: var(--font-display);
@@ -36,7 +37,7 @@ h2 {
 }
 .logo-h { width: 168px; height: auto; display: block; }
 .logo-s { width: 240px; max-width: 100%; height: auto; display: block; margin: 0 auto; }
-.brandbar { display: flex; justify-content: center; padding: 8px 16px 0; }
+.brandbar { display: flex; justify-content: center; padding: 10px 16px 6px; background: linear-gradient(180deg, #103553 0%, #0b0f13 100%); }
 .splash {
   flex: 1;
   min-height: 0;
@@ -122,7 +123,7 @@ img { max-width: 100%; }
     width: 390px;
     height: min(844px, calc(100dvh - 32px));
     background: #000;
-    border: 12px solid #103553;
+    border: 12px solid #151b21;
     border-radius: 44px;
     box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45), inset 0 0 0 2px #2c2c2e;
     overflow: hidden;
@@ -153,7 +154,8 @@ img { max-width: 100%; }
 .tabs {
   display: flex;
   border-top: 1px solid var(--line);
-  background: rgba(16, 53, 83, 0.92);
+  background: #151b21;
+  box-shadow: inset 0 2px 0 #103553;
   backdrop-filter: blur(16px);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -195,7 +197,7 @@ img { max-width: 100%; }
 .dots i.on { background: var(--tint); }
 .dots i.done { background: var(--ok); }
 
-.viewer { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #02253b; touch-action: none; }
+.viewer { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #0b0f13; touch-action: none; }
 .viewer img { position: absolute; max-width: none; }
 .region-overlay {
   position: absolute;
@@ -213,7 +215,7 @@ html.reduce .region-overlay path:last-child { filter: none; }
   height: 10px;
   border-radius: 99px;
   border: 1px solid #fff;
-  background: linear-gradient(90deg, #440154, #3b528b, #21918c, #5ec962, #fde725);
+  background: linear-gradient(90deg, #2ecc71, #f1c40f, #e67e22, #e74c3c);
 }
 
 .tools, .answers { padding: 8px 12px 0; display: flex; gap: 8px; }
@@ -296,7 +298,7 @@ html.reduce .region-overlay path:last-child { filter: none; }
 .sheet {
   position: absolute;
   inset: auto 0 0 0;
-  background: #1c1c1e;
+  background: #1c242c;
   border-radius: 16px 16px 0 0;
   padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.4);
@@ -349,7 +351,7 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line
 }
 .chat { display: flex; flex-direction: column; gap: 8px; }
 .bubble { background: var(--card2); border-radius: 14px; padding: 8px 12px; max-width: 90%; }
-.bubble.you { margin-left: auto; background: #12323d; }
+.bubble.you { margin-left: auto; background: #1c242c; box-shadow: inset 3px 0 0 #43b8df; }
 .field, textarea {
   width: 100%;
   min-height: 44px;
