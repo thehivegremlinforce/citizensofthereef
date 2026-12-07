@@ -42,12 +42,10 @@ h2 {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 12px;
   padding: 24px 20px 20px;
-  background:
-    linear-gradient(180deg, rgba(2, 37, 59, 0.25) 0%, rgba(2, 37, 59, 0.88) 70%),
-    url("/brand/photos/lizard-island.jpg") center/cover;
+  background: var(--bg);
 }
 .splash p, .credit-line { color: var(--muted); }
 .hero-photo { width: 100%; height: 140px; object-fit: cover; border-radius: 12px; display: block; }
@@ -99,7 +97,7 @@ img { max-width: 100%; }
 
 .stage {
   min-height: 100%;
-  background: #02253b;
+  background: #000000;
 }
 .device { min-height: 100%; }
 .pitch { display: none; }
@@ -112,13 +110,13 @@ img { max-width: 100%; }
     justify-content: center;
     gap: 48px;
     padding: 24px;
-    background:
-      linear-gradient(180deg, rgba(2, 37, 59, 0.55), rgba(2, 37, 59, 0.88)),
-      url("/brand/photos/plating-moore-reef.jpg") center/cover;
+    background: #000000;
   }
-  .pitch { display: block; max-width: 320px; color: #ffffff; }
+  html, body, #root { background: #000000; }
+  .pitch { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 320px; color: #ffffff; }
+  .pitch .logo-h { margin: 0 auto 24px; }
   .pitch h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; font-weight: 700; }
-  .pitch p { margin: 0 0 16px; color: #d1d1d6; }
+  .pitch p { margin: 0 0 16px; color: #ffffff; }
   .pitch canvas { background: #fff; border-radius: 8px; }
   .device {
     width: 390px;
@@ -199,32 +197,24 @@ img { max-width: 100%; }
 
 .viewer { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #02253b; touch-action: none; }
 .viewer img { position: absolute; max-width: none; }
-.vignette {
+.region-overlay {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, transparent 0 22%, rgba(2, 37, 59, 0.28) 46%, rgba(2, 37, 59, 0.45) 100%);
-}
-.ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 78px;
-  height: 78px;
-  transform: translate(-50%, -50%);
-  border: 3px solid #fff;
-  outline: 3px solid #000;
-  border-radius: 50%;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
-.ring::before, .ring::after {
-  content: "";
-  position: absolute;
-  background: #fff;
-  box-shadow: 0 0 0 2px #000;
+.region-overlay path:last-child { filter: drop-shadow(0 0 4px #43b8df); }
+html.reduce .region-overlay path:last-child { filter: none; }
+.ask { margin: 8px 16px 0; font-family: var(--font-display); font-weight: 700; }
+.heat-scale { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; }
+.heat-bar {
+  width: 96px;
+  height: 10px;
+  border-radius: 99px;
+  border: 1px solid #fff;
+  background: linear-gradient(90deg, #440154, #3b528b, #21918c, #5ec962, #fde725);
 }
-.ring::before { left: 50%; top: 10px; bottom: 10px; width: 3px; margin-left: -1.5px; }
-.ring::after { top: 50%; left: 10px; right: 10px; height: 3px; margin-top: -1.5px; }
 
 .tools, .answers { padding: 8px 12px 0; display: flex; gap: 8px; }
 .tools button, .wide, .primary, .ghost {

@@ -103,9 +103,11 @@ export function MapScreen({
             ["linear"],
             ["heatmap-density"],
             0, "rgba(68,1,84,0)",
-            0.2, "#3b528b",
+            0.15, "#440154",
+            0.3, "#3b528b",
             0.45, "#21918c",
-            0.7, "#5ec962",
+            0.6, "#5ec962",
+            0.8, "#fde725",
             1, "#fde725",
           ],
         },
@@ -171,7 +173,8 @@ export function MapScreen({
       <div className="map-scroll">
       <h1>Map</h1>
       <p className="legend muted">
-        <i className="heat" /> Heat: labels so far. <i className="fog" /> Square-grey ring: not labelled yet. <i className="rare" /> Diamond: your rare catch.
+        <span className="heat-scale"><span>Fewer labels</span><span className="heat-bar" /><span>More labels</span></span>
+        <i className="fog" /> Grey ring: not labelled yet. <i className="rare" /> Diamond: your rare catch.
       </p>
       <div className="mapbox" ref={ref} role="region" aria-label="Map of Great Barrier Reef survey sites" />
       <h2>Reefs needing help</h2>
@@ -608,7 +611,7 @@ export function PointsHelp() {
         <li>A site that still needs labels: x1.5 or x2.</li>
         <li>Demo consensus match: +15.</li>
         <li>Answers under 0.7 seconds, or accuracy under half, earn half points. Accuracy and catches stay.</li>
-        <li>Not sure scores 0 and is not a penalty.</li>
+        <li>I don't know scores 0. It does not break a streak.</li>
         <li>Daily bonus +40, personal goal +80, group goal +60, certification +150, first Expert on a class +40.</li>
         <li>Rank uses points earned. The store spends the balance and cannot buy a place on the board.</li>
       </ul>

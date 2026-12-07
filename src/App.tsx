@@ -150,7 +150,8 @@ export function App() {
   useEffect(() => {
     if (!feedback || celebrate || capture) return;
     if (feedback.correct === false) return;
-    if (save.settings.reduced) return;
+    const idk = feedback.lines.some((l) => l.label === "I don't know");
+    if (save.settings.reduced && !idk) return;
     const t = window.setTimeout(advance, 700);
     return () => window.clearTimeout(t);
     // advance closes over the latest question index on purpose.
@@ -177,8 +178,7 @@ export function App() {
       <aside className="pitch">
         <img className="logo-h" src="/brand/logo-horizontal.png" alt="Citizens of the Reef" />
         <p>Make every citizen a conservationist.</p>
-        <p className="muted">People-powered reef conservation. Label a real survey photo and add to the science.</p>
-        <p className="credit-line">Backdrop: plating coral, Moore Reef. Nicole McLachlan Photography.</p>
+        <p>People-powered reef conservation. Label a real survey photo and add to the science.</p>
       </aside>
       <div className="device">
         <div className="screen">
@@ -191,7 +191,7 @@ export function App() {
                 <p>Accessible. Impact. Future. Global. Community.</p>
                 <p>Label real Great Barrier Reef photos. Your accurate labels help the science.</p>
                 <button type="button" className="primary" onClick={() => { localStorage.setItem("cor-splash-seen", "1"); go("play"); }}>Start labelling</button>
-                <p className="credit-line">Reef at Lizard Island. Nicole McLachlan for Citizens of the GBR.</p>
+                <p className="credit-line">Survey photos inside the game are from the Seaview Survey, CC BY 3.0.</p>
               </section>
             )}
             {!data && view !== "splash" && <p className="page">Loading a reef photo…</p>}
@@ -214,7 +214,7 @@ export function App() {
                       {round.map((_, n) => <i key={n} className={n < qi ? "done" : n === qi ? "on" : ""} />)}
                     </div>
                     {save.tutorialLeft > 0 && mode === "play" && (
-                      <p className="credit">{["Tap the class inside the ring.", "A miss still teaches you.", "Not sure is allowed. No penalty."][3 - save.tutorialLeft] || "Tap the class inside the ring."}
+                      <p className="credit">{["What's in the highlighted area?", "A miss still teaches you.", "I don't know is allowed. No penalty."][3 - save.tutorialLeft] || "What's in the highlighted area?"}
                         <button type="button" className="ghost" onClick={() => setSave({ ...save, tutorialLeft: 0 })}>Skip tips</button>
                       </p>
                     )}
@@ -224,10 +224,11 @@ export function App() {
                       <button type="button" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(6, z + 0.4))}>+</button>
                       <button type="button" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(1.4, z - 0.4))}>−</button>
                     </div>
+                    <p className="ask">What's in the highlighted area?</p>
                     <p className="credit">{q.demo ? "Demo repeat of a real expert point. " : ""}{site ? siteLabel(site) : ""}{site ? ` · ${site.date}` : ""} · Seaview, CC BY 3.0</p>
                     {feedback && (
                       <div className="tip" role="status">
-                        <p>{feedback.correct ? "Correct." : feedback.correct === false ? `It was ${feedback.actualName}.` : feedback.consensus ? "Your label matches the demo consensus." : "Logged. No expert label yet."}</p>
+                        <p>{feedback.lines.some((l) => l.label === "I don't know") ? "I don't know. No penalty." : feedback.correct ? "Correct." : feedback.correct === false ? `It was ${feedback.actualName}.` : feedback.consensus ? "Your label matches the demo consensus." : "Logged. No expert label yet."}</p>
                         <p>{feedback.tip}</p>
                         <div className="lines">{feedback.lines.map((l) => <span key={l.label}>{l.label} {l.value}</span>)}</div>
                         {(feedback.correct === false || save.settings.reduced) && <button type="button" className="primary" onClick={advance}>Next</button>}
@@ -242,7 +243,9 @@ export function App() {
                         </button>
                       ))}
                     </div>
-                    <button type="button" className="wide" disabled={!!feedback} onClick={() => choose("unsure")}>None of these / Not sure <kbd>5</kbd></button>
+                    <button type="button" className="wide" disabled={!!feedback} onClick={() => choose("unsure")} aria-label="I don't know. No penalty. Shortcut 5">
+                      <span aria-hidden="true">?</span> I don't know <kbd>5</kbd>
+                    </button>
                   </>
                 )}
                 {summary && (
@@ -375,10 +378,39 @@ function Viewer({
   return (
     <div className="viewer" ref={box} data-point={pointId}>
       <img src={src} alt={alt} style={{ width: frame.dw, height: frame.dh, left: frame.left, top: frame.top }} onLoad={place} />
-      {!full && <div className="vignette" aria-hidden="true" />}
-      {!full && <div className="ring" aria-hidden="true" />}
+      {!full && frame.dw > 2 && frame.w > 2 && (
+        <RegionOverlay
+          w={frame.w}
+          h={frame.h}
+          cx={frame.left + x * frame.dw}
+          cy={frame.top + y * frame.dh}
+          rx={Math.max(28, frame.dw * 0.075)}
+          ry={Math.max(24, frame.dw * 0.065)}
+        />
+      )}
       <p className="sr">{words}</p>
     </div>
+  );
+}
+
+function RegionOverlay({ w, h, cx, cy, rx, ry }: { w: number; h: number; cx: number; cy: number; rx: number; ry: number }) {
+  const d = `M ${cx} ${cy - ry}
+    C ${cx + rx * 0.55} ${cy - ry * 1.05}, ${cx + rx} ${cy - ry * 0.35}, ${cx + rx * 0.92} ${cy + ry * 0.05}
+    C ${cx + rx * 1.02} ${cy + ry * 0.55}, ${cx + rx * 0.35} ${cy + ry * 1.02}, ${cx - rx * 0.05} ${cy + ry * 0.9}
+    C ${cx - rx * 0.55} ${cy + ry * 1.05}, ${cx - rx * 1.02} ${cy + ry * 0.25}, ${cx - rx * 0.9} ${cy - ry * 0.08}
+    C ${cx - rx} ${cy - ry * 0.6}, ${cx - rx * 0.4} ${cy - ry * 1.05}, ${cx} ${cy - ry} Z`;
+  return (
+    <svg className="region-overlay" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <defs>
+        <mask id="region-hole">
+          <rect width={w} height={h} fill="#fff" />
+          <path d={d} fill="#000" />
+        </mask>
+      </defs>
+      <rect width={w} height={h} fill="rgba(2,37,59,0.5)" mask="url(#region-hole)" />
+      <path d={d} fill="none" stroke="#ffffff" strokeWidth="6" />
+      <path d={d} fill="none" stroke="#43b8df" strokeWidth="3" />
+    </svg>
   );
 }
 

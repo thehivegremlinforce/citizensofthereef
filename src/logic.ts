@@ -526,7 +526,7 @@ function broadOf(p: Point, taxa: Record<string, Taxon>) {
 export function locationWords(x: number, y: number) {
   const h = x < 0.34 ? "on the left" : x > 0.66 ? "on the right" : "near the middle horizontally";
   const v = y < 0.34 ? "in the upper third" : y > 0.66 ? "in the lower third" : "around the middle vertically";
-  return `The target is ${h}, ${v}. A ring and a plus mark the exact spot.`;
+  return `The highlighted area is ${h}, ${v}. What's in the highlighted area?`;
 }
 
 function topMissed(s: Save) {
@@ -805,7 +805,7 @@ export function applyAnswer(s0: Save, m: Manifest, q: Question, choice: string, 
     combo = 0;
     lines.push({ label: "Miss", value: "0" });
   } else if (unsure) {
-    lines.push({ label: "Not sure", value: "0" });
+    lines.push({ label: "I don't know", value: "0" });
   }
 
   const firstMatch = !!(scored && gold && correct && s.goldCorrect === 0);
@@ -913,7 +913,7 @@ export function applyAnswer(s0: Save, m: Manifest, q: Question, choice: string, 
     lines,
     correct,
     gold,
-    tip: tipForm?.tip || "Look at the shape inside the ring.",
+    tip: tipForm?.tip || "Look at the shape in the highlighted area.",
     more: taxon ? `Expert label: ${taxon.name}. ${taxon.more}` : "",
     actualName: actual,
     capture: scored ? capture : null,
