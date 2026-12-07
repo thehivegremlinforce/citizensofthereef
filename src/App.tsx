@@ -16,17 +16,18 @@ import {
   type Question,
   type Save,
 } from "./logic";
+import { loadCommunities, type Community as CommunityInfo } from "./communities";
 import { FormIcon } from "./icons";
 import { deletePhoto, listPhotos, savePhoto, type MyPhoto } from "./photos";
 import { UploadLabel, UploadPick, type Draft } from "./upload";
-import { About, Board, ChatRoom, Community, Dex, Impact, MapScreen, PointsHelp, Profile, Shape, Store } from "./screens";
+import { About, Board, ChatRoom, Community, Dex, Impact, MapScreen, PointsHelp, Profile, ReefCommunityPage, Shape, Store } from "./screens";
 
-type View = "splash" | "play" | "map" | "dex" | "community" | "profile" | "store" | "board" | "impact" | "points" | "about" | "chat" | "upload" | "upload-label";
+type View = "splash" | "play" | "map" | "dex" | "community" | "profile" | "store" | "board" | "impact" | "points" | "about" | "chat" | "upload" | "upload-label" | "reef";
 const TABS: View[] = ["map", "play", "dex", "community", "profile"];
 
 function readView(): View {
   const h = location.hash.replace("#", "").split("/")[0];
-  const all: View[] = ["splash", "play", "map", "dex", "community", "profile", "store", "board", "impact", "points", "about", "chat", "upload", "upload-label"];
+  const all: View[] = ["splash", "play", "map", "dex", "community", "profile", "store", "board", "impact", "points", "about", "chat", "upload", "upload-label", "reef"];
   if (all.includes(h as View)) return h as View;
   if (!localStorage.getItem("cor-splash-seen")) return "splash";
   return "map";
@@ -50,6 +51,11 @@ export function App() {
   const [reefSheet, setReefSheet] = useState(false);
   const [mine, setMine] = useState<MyPhoto[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [communities, setCommunities] = useState<Record<string, CommunityInfo>>({});
+  const [reefId, setReefId] = useState(() => {
+    const [head, extra] = location.hash.replace("#", "").split("/");
+    return head === "reef" ? extra || "" : "";
+  });
   const [full, setFull] = useState(false);
   const [zoom, setZoom] = useState(3.4);
   const shown = useRef(Date.now());
@@ -59,7 +65,13 @@ export function App() {
 
   useEffect(() => {
     fetch("/data/manifest.json").then((r) => r.json()).then(setData).catch(() => undefined);
-    const onHash = () => setView(readView());
+    loadCommunities().then(setCommunities).catch(() => undefined);
+    const onHash = () => {
+      const [head, extra] = location.hash.replace("#", "").split("/");
+      setView(readView());
+      if (head === "reef") setReefId(extra || "");
+      if (head === "chat" && extra) setChatId(extra);
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -81,9 +93,18 @@ export function App() {
   }, [save.settings]);
 
   function go(next: string, extra?: string) {
-    location.hash = next;
+    location.hash = next === "reef" && extra ? `reef/${extra}` : next;
     setView(next as View);
-    if (extra) setChatId(extra);
+    if (extra && next === "reef") setReefId(extra);
+    else if (extra) setChatId(extra);
+  }
+
+  function toggleJoin(id: string) {
+    const joined = save.joined || [];
+    const has = joined.includes(id);
+    const next = has ? joined.filter((x) => x !== id) : [...joined, id];
+    setSave({ ...save, joined: next });
+    if (!has && joined.length === 0) setToasts(["Reef Local"]);
   }
 
   function start(nextMode: Mode, nextSite?: string) {
@@ -194,7 +215,7 @@ export function App() {
           <a className="skip" href="#main">Skip to content</a>
           <div className="content" id="main">
             {view !== "play" && view !== "splash" && !TABS.includes(view) && (
-              <p className="back-row"><button type="button" className="ghost" onClick={() => go(view === "chat" ? "community" : view === "upload-label" ? "upload" : "profile")}>Back</button></p>
+              <p className="back-row"><button type="button" className="ghost" onClick={() => go(view === "chat" ? "community" : view === "upload-label" ? "upload" : view === "reef" ? "map" : "profile")}>Back</button></p>
             )}
             {view === "splash" && (
               <section className="splash" aria-label="Welcome">
@@ -286,6 +307,9 @@ export function App() {
                   return site ? [{ id: p.id, lat: site.lat, lng: site.lng }] : [];
                 })}
                 onSite={(id) => { setReefPick(id); start("site", id); }}
+                onCommunity={(id) => go("reef", id)}
+                onToggleJoin={toggleJoin}
+                communities={communities}
               />
             )}
             {data && view === "dex" && <Dex data={data} save={save} />}
@@ -348,6 +372,14 @@ export function App() {
             {data && view === "points" && <PointsHelp />}
             {data && view === "about" && <About data={data} />}
             {data && view === "chat" && <ChatRoom data={data} save={save} setSave={setSave} id={chatId} />}
+            {data && view === "reef" && (
+              <ReefCommunityPage
+                site={data.sites.find((s) => s.id === reefId)}
+                community={communities[reefId]}
+                joined={(save.joined || []).includes(reefId)}
+                onToggle={() => toggleJoin(reefId)}
+              />
+            )}
           </div>
           <nav className="tabs" aria-label="Sections">
             {TABS.map((id) => (
@@ -376,10 +408,13 @@ export function App() {
                 <span>Any reef</span>
               </button>
               {reefsByNeed(data, save).map(({ site: s, left, mult }) => (
-                <button key={s.id} type="button" className="row" onClick={() => { setReefPick(s.id); setReefSheet(false); start("site", s.id); }}>
-                  <span>{s.name}<br /><span className="muted">{left === 0 ? "Started" : `${left} more labels`}</span></span>
-                  <span>{mult > 1 ? `x${mult}` : "x1"}</span>
-                </button>
+                <div key={s.id} className="row chooser-row">
+                  <button type="button" className="ghost" onClick={() => { setReefPick(s.id); setReefSheet(false); start("site", s.id); }}>
+                    <span>{s.name}<br /><span className="muted">{left === 0 ? "Started" : `${left} more labels`}</span></span>
+                    <span>{mult > 1 ? `x${mult}` : "x1"}</span>
+                  </button>
+                  <button type="button" className="ghost" onClick={() => { setReefSheet(false); go("reef", s.id); }}>Community</button>
+                </div>
               ))}
               <button type="button" className="ghost" onClick={() => setReefSheet(false)}>Close</button>
             </div>

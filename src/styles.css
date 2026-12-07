@@ -306,6 +306,37 @@ html.reduce .region-overlay path:last-child { filter: none; }
 .reef-chip { margin: 0; flex: 1; min-width: 0; min-height: 44px; text-align: left; }
 .change-reef { flex: none; min-height: 44px; white-space: nowrap; }
 .map-prompt { margin: 0 0 8px; font-weight: 700; }
+.demo-flag { margin: 0 0 4px; color: var(--tint); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: 12px; }
+.join-card h3 { margin: 4px 0; font-size: 18px; }
+.join-card .primary, .join-card .ghost { width: 100%; margin-top: 8px; }
+.leader { display: flex; gap: 12px; align-items: center; }
+.avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: #43b8df;
+  color: #02253b;
+  font-weight: 700;
+}
+.plain { list-style: none; margin: 0; padding: 0; }
+.post { display: flex; gap: 10px; align-items: flex-start; }
+.post-emoji { font-size: 28px; line-height: 1; width: 36px; flex: none; }
+.board { margin: 0; padding-left: 1.2em; }
+.board li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.chooser-row { align-items: stretch; }
+.chooser-row button:first-child { flex: 1; text-align: left; }
+.chooser-row button:last-child { flex: none; }
+.joined-key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #43b8df;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
 .pledge-card h2 { margin-top: 0; }
 .page h1 { font-size: 28px; line-height: 1.15; margin: 8px 0; }
 .page h2 { font-size: 20px; margin: 16px 0 8px; }

@@ -86,6 +86,7 @@ export type Save = {
   goldCorrect: number;
   goldTotal: number;
   uploadCount: number;
+  joined: string[];
   byClass: Record<string, { ok: number; n: number }>;
   confusion: Record<string, number>;
   caught: Record<string, { at: number; pointId: string; tier: Tier }>;
@@ -336,6 +337,7 @@ export function emptySave(): Save {
     goldCorrect: 0,
     goldTotal: 0,
     uploadCount: 0,
+    joined: [],
     byClass: {},
     confusion: {},
     caught: {},
@@ -391,6 +393,7 @@ export const browserStore: ReefStore = {
         ...parsed,
         settings: { ...base.settings, ...(parsed.settings || {}) },
         stock: { ...base.stock, ...(parsed.stock || {}) },
+        joined: parsed.joined || [],
         byClass: parsed.byClass || {},
         confusion: parsed.confusion || {},
         caught: parsed.caught || {},
@@ -693,6 +696,9 @@ function badgeCatalog(s: Save, m: Manifest): BadgeInfo[] {
   }
   if ((s.uploadCount || 0) >= 1) {
     out.push({ id: "first-upload", name: "First Upload", group: "first-upload", tierLabel: "First Upload", reef: "Contributor", shape: "star", unique: true });
+  }
+  if ((s.joined || []).length >= 1) {
+    out.push({ id: "reef-local", name: "Reef Local", group: "reef-local", tierLabel: "Reef Local", reef: "Community", shape: "circle", unique: true });
   }
   return out;
 }

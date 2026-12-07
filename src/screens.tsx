@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { formatInDays, type Community } from "./communities";
 import { FormIcon } from "./icons";
 import {
   DEMO_PLEDGE,
@@ -42,11 +43,17 @@ export function MapScreen({
   data,
   save,
   onSite,
+  onCommunity,
+  onToggleJoin,
+  communities,
   mine = [],
 }: {
   data: Manifest;
   save: Save;
   onSite: (id: string) => void;
+  onCommunity: (id: string) => void;
+  onToggleJoin: (id: string) => void;
+  communities: Record<string, Community>;
   mine?: { id: string; lat: number; lng: number }[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -76,6 +83,7 @@ export function MapScreen({
           labels: labelsAt(save, s.id),
           playable: s.playable ? 1 : 0,
           rare: caughtRare.has(s.id) ? 1 : 0,
+          joined: (save.joined || []).includes(s.id) ? 1 : 0,
         },
       })),
     };
@@ -176,6 +184,18 @@ export function MapScreen({
         },
       });
       map.addLayer({
+        id: "joined",
+        type: "circle",
+        source: "sites",
+        filter: ["==", ["get", "joined"], 1],
+        paint: {
+          "circle-radius": 14,
+          "circle-color": "rgba(67,184,223,0.2)",
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#43b8df",
+        },
+      });
+      map.addLayer({
         id: "help",
         type: "circle",
         source: "sites",
@@ -196,7 +216,8 @@ export function MapScreen({
       map.on("click", "fog", openPin);
       map.on("click", "rarepin", openPin);
       map.on("click", "help", openPin);
-      for (const layer of ["pins", "fog", "rarepin", "help"]) {
+      map.on("click", "joined", openPin);
+      for (const layer of ["pins", "fog", "rarepin", "help", "joined"]) {
         map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
         map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
       }
@@ -204,7 +225,7 @@ export function MapScreen({
     return () => map.remove();
     // Recreate when labels, theme or rare pins change. onSite is read from a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, save.votes.length, save.mapTheme, caughtKey, mine.map((p) => p.id).join(",")]);
+  }, [data, save.votes.length, save.mapTheme, caughtKey, mine.map((p) => p.id).join(","), (save.joined || []).join(",")]);
 
   const ranked = reefsByNeed(data, save);
 
@@ -218,7 +239,7 @@ export function MapScreen({
       <p className="map-prompt">Tap a reef to start labelling</p>
       <p className="legend muted">
         <span className="heat-scale"><span>Fewer labels</span><span className="heat-bar" /><span>More labels</span></span>
-        <i className="fog" /> Grey ring: not labelled yet. White pin: a reef you can label. <i className="rare" /> Diamond: your rare catch. Blue dot with a white ring: a photo you added.
+        <i className="fog" /> Grey ring: not labelled yet. White pin: a reef you can label. <i className="joined-key" /> Blue ring: a community you joined. <i className="rare" /> Diamond: your rare catch. Blue dot with a white ring: a photo you added.
       </p>
       <div className="mapbox" ref={ref} role="region" aria-label="Map of Great Barrier Reef survey sites" />
       <h2>Reefs needing help</h2>
@@ -241,6 +262,13 @@ export function MapScreen({
         <div className="sheet" role="dialog" aria-labelledby="pin-title">
           <div className="grab" />
           <h2 id="pin-title">{pin.name}</h2>
+          <JoinCard
+            name={pin.name}
+            members={communities[pin.id]?.members}
+            joined={(save.joined || []).includes(pin.id)}
+            onToggle={() => onToggleJoin(pin.id)}
+            onOpen={() => { setPin(null); onCommunity(pin.id); }}
+          />
           <p>{pin.named ? `Near the reef centroid (${pin.distanceKm} km). ` : ""}Hard coral on this transect was {(pin.hardCoral * 100).toFixed(1)}% on {pin.date}.</p>
           <p className="muted">{pin.conditionSource}</p>
           <p>{pin.playable ? `${pinLeft} more labels would help. ${pinNeed && pinNeed.mult > 1 ? `x${pinNeed.mult} points here.` : ""}` : "No photos in the starter set for this survey."}</p>
@@ -312,7 +340,7 @@ export function Profile({
   save: Save;
   setSave: (s: Save) => void;
   onMode: (mode: "practice" | "cert" | "daily") => void;
-  go: (view: string) => void;
+  go: (view: string, extra?: string) => void;
   photos: { id: string; jpeg: Blob; reefName: string; form: string; status: string }[];
   onDelete: (id: string) => void;
 }) {
@@ -362,6 +390,22 @@ export function Profile({
           <p className="muted">{(save.uploadCount || 0) < 1 ? "Locked until you add a photo." : "Earned"}</p>
         </div>
       </div>
+      <div className="badge-row card">
+        <Shape kind="circle" locked={(save.joined || []).length < 1} />
+        <div>
+          <strong>Reef Local</strong>
+          <p className="muted">{(save.joined || []).length < 1 ? "Locked until you join a reef community." : "Earned"}</p>
+        </div>
+      </div>
+      <h2>My communities</h2>
+      <p className="muted">Demo data. Joining is saved on this device.</p>
+      {(save.joined || []).length === 0 && <p className="muted">You have not joined a reef community yet.</p>}
+      {(save.joined || []).map((id) => {
+        const site = data.sites.find((s) => s.id === id);
+        return (
+          <button key={id} type="button" className="row" onClick={() => go("reef", id)}>{site?.name || id}</button>
+        );
+      })}
       <h2>My photos</h2>
       <button type="button" className="row" onClick={() => go("upload")}>Add your photo</button>
       <p className="muted">Photos stay on this device. Nothing is sent to a server. Only upload photos you took.</p>
@@ -715,6 +759,111 @@ export function About({ data }: { data: Manifest }) {
       <p>{String(p.regions)}</p>
       <p>{String(p.unlabelled)}</p>
       <p>Please cite González-Rivero et al. 2020 and the Great Barrier Reef Marine Park Authority reef features if you reuse the names.</p>
+    </div>
+  );
+}
+
+export function JoinCard({
+  name,
+  members,
+  joined,
+  onToggle,
+  onOpen,
+}: {
+  name: string;
+  members?: number;
+  joined: boolean;
+  onToggle: () => void;
+  onOpen?: () => void;
+}) {
+  return (
+    <div className="card join-card">
+      <p className="demo-flag">Demo data</p>
+      <h3>Join the {name} community</h3>
+      {members != null && <p className="muted">{members.toLocaleString("en-AU")} sample members</p>}
+      <button type="button" className="primary" aria-pressed={joined} onClick={onToggle}>
+        {joined ? "Joined ✓" : `Join the ${name} community`}
+      </button>
+      {onOpen && <button type="button" className="ghost" onClick={onOpen}>See the community</button>}
+    </div>
+  );
+}
+
+export function ReefCommunityPage({
+  site,
+  community,
+  joined,
+  onToggle,
+}: {
+  site: Site | undefined;
+  community: Community | undefined;
+  joined: boolean;
+  onToggle: () => void;
+}) {
+  if (!site) {
+    return (
+      <div className="page">
+        <h1>Reef community</h1>
+        <p>That survey site is not in this set.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="page">
+      <p className="demo-flag">Demo data</p>
+      <h1>{site.name}</h1>
+      <JoinCard name={site.name} members={community?.members} joined={joined} onToggle={onToggle} />
+      {!community && <p>Loading the sample community…</p>}
+      {community && (
+        <>
+          <p>{community.about}</p>
+          <h2>Local group leader</h2>
+          <div className="leader card">
+            <span className="avatar" aria-hidden="true">{community.leader.initials}</span>
+            <div>
+              <strong>{community.leader.name}</strong>
+              <p className="muted">{community.leader.role}</p>
+            </div>
+          </div>
+          <h2>Next meetups</h2>
+          <ul className="plain">
+            {community.events.map((ev) => (
+              <li key={ev.title} className="card">
+                <strong>{ev.title}</strong>
+                <p className="muted">{formatInDays(ev.inDays)} · {ev.place}</p>
+              </li>
+            ))}
+          </ul>
+          <h2>Recent posts</h2>
+          <ul className="plain">
+            {community.posts.map((p) => (
+              <li key={p.text} className="card post">
+                <span className="post-emoji" aria-hidden="true">{p.emoji}</span>
+                <div>
+                  <p>{p.text}</p>
+                  <p className="muted">{p.ago} · {p.likes} likes</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <h2>Top labellers this week</h2>
+          <ol className="board">
+            {community.top.map((t) => (
+              <li key={t.name}><span>{t.name}</span><span>{t.labels} labels</span></li>
+            ))}
+          </ol>
+          <h2>Reef facts</h2>
+          <ul>
+            <li>Region: {REGION_LABEL[site.region] || site.region}</li>
+            <li>Latest hard coral cover: {(site.hardCoral * 100).toFixed(1)}% on {site.date}. {site.conditionSource}</li>
+            <li>{community.threat}</li>
+          </ul>
+          <h2>More info</h2>
+          <ul>
+            {community.links.map((link) => <li key={link}>{link}</li>)}
+          </ul>
+        </>
+      )}
     </div>
   );
 }
